@@ -89,7 +89,7 @@ const productSlice = createSlice({
       .addCase(fetchProducts.fulfilled, (state, action) => {
         state.isLoading = false;
         state.products = action.payload.data.products;
-        state.pagination = action.payload.data.pagination;
+        state.pagination = action.payload.meta?.pagination || null;
       })
       .addCase(fetchProducts.rejected, (state, action) => {
         state.isLoading = false;

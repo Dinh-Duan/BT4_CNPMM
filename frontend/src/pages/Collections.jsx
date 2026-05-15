@@ -89,9 +89,9 @@ const Collections = () => {
                   <div className="d-flex flex-column gap-2">
                     {categories.map((cat) => (
                       <div 
-                        key={cat._id} 
-                        className={`p-2 rounded-3 cursor-pointer transition-all small fw-semibold ${activeCategory === cat._id ? 'bg-primary text-white shadow-sm' : 'bg-light hover-bg-light-dark text-dark'}`}
-                        onClick={() => handleCategoryClick(cat._id)}
+                        key={cat.id} 
+                        className={`p-2 rounded-3 cursor-pointer transition-all small fw-semibold ${activeCategory === cat.id ? 'bg-primary text-white shadow-sm' : 'bg-light hover-bg-light-dark text-dark'}`}
+                        onClick={() => handleCategoryClick(cat.id)}
                       >
                         {cat.name}
                       </div>
@@ -166,33 +166,33 @@ const Collections = () => {
               <>
                 <div className="row g-4 mb-5">
                   {products.map((p) => (
-                    <div key={p._id} className="col-6 col-md-4 col-xl-3">
+                    <div key={p.id} className="col-6 col-md-4 col-xl-3">
                       <ProductCard product={p} />
                     </div>
                   ))}
                 </div>
 
                 {/* Pagination */}
-                {pagination?.pages > 1 && (
+                {pagination?.totalPages > 1 && (
                   <nav className="d-flex justify-content-center mt-5">
                     <ul className="pagination gap-2 border-0">
-                      <li className={`page-item ${pagination.page === 1 ? 'disabled' : ''}`}>
-                        <button className="page-link rounded-circle border-0 bg-light text-dark" onClick={() => handlePageChange(pagination.page - 1)}>
+                      <li className={`page-item ${pagination.currentPage === 1 ? 'disabled' : ''}`}>
+                        <button className="page-link rounded-circle border-0 bg-light text-dark" onClick={() => handlePageChange(pagination.currentPage - 1)}>
                           <i className="fa-solid fa-chevron-left" />
                         </button>
                       </li>
-                      {[...Array(pagination.pages)].map((_, i) => (
-                        <li key={i} className={`page-item ${pagination.page === i + 1 ? 'active' : ''}`}>
+                      {[...Array(pagination.totalPages)].map((_, i) => (
+                        <li key={i} className={`page-item ${pagination.currentPage === i + 1 ? 'active' : ''}`}>
                           <button 
-                            className={`page-link rounded-circle border-0 fw-bold ${pagination.page === i + 1 ? 'bg-primary text-white' : 'bg-light text-dark'}`}
+                            className={`page-link rounded-circle border-0 fw-bold ${pagination.currentPage === i + 1 ? 'bg-primary text-white' : 'bg-light text-dark'}`}
                             onClick={() => handlePageChange(i + 1)}
                           >
                             {i + 1}
                           </button>
                         </li>
                       ))}
-                      <li className={`page-item ${pagination.page === pagination.pages ? 'disabled' : ''}`}>
-                        <button className="page-link rounded-circle border-0 bg-light text-dark" onClick={() => handlePageChange(pagination.page + 1)}>
+                      <li className={`page-item ${pagination.currentPage === pagination.totalPages ? 'disabled' : ''}`}>
+                        <button className="page-link rounded-circle border-0 bg-light text-dark" onClick={() => handlePageChange(pagination.currentPage + 1)}>
                           <i className="fa-solid fa-chevron-right" />
                         </button>
                       </li>

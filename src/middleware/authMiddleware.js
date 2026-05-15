@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const response = require('../utils/response');
+const { errorResponse } = require('../utils/responseHelper');
 
 const protect = async (req, res, next) => {
   let token;
@@ -20,27 +20,18 @@ const protect = async (req, res, next) => {
       req.user = await User.findById(decoded.id).select('-password');
 
       if (!req.user) {
-        return response.error(res, {
-          statusCode: 401,
-          message: 'User not found',
-        });
+        return errorResponse(res, 'User not found', 401);
       }
 
       next();
     } catch (error) {
       console.error('Auth Middleware Error:', error);
-      return response.error(res, {
-        statusCode: 401,
-        message: 'Not authorized, token failed',
-      });
+      return errorResponse(res, 'Not authorized, token failed', 401);
     }
   }
 
   if (!token) {
-    return response.error(res, {
-      statusCode: 401,
-      message: 'Not authorized, no token',
-    });
+    return errorResponse(res, 'Not authorized, no token', 401);
   }
 };
 

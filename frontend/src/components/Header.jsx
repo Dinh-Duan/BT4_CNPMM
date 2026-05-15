@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 
 const Header = () => {
@@ -9,6 +9,7 @@ const Header = () => {
   const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     setSearchQuery(searchParams.get('search') || '');
@@ -20,6 +21,11 @@ const Header = () => {
         navigate(`/collections?search=${encodeURIComponent(searchQuery.trim())}`);
       }
     }
+  };
+
+  const getNavClass = (path) => {
+    const isActive = path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
+    return `text-decoration-none small fw-bold hover-primary transition-all ${isActive ? 'text-primary' : 'text-dark'}`;
   };
 
   return (
@@ -34,9 +40,9 @@ const Header = () => {
           </Link>
 
           <nav className="d-none d-md-flex align-items-center gap-4">
-            <Link to="/marketplace" className="text-dark text-decoration-none small fw-bold hover-primary transition-all">Marketplace</Link>
-            <Link to="/collections" className="text-dark text-decoration-none small fw-bold hover-primary transition-all">Collections</Link>
-            <Link to="/about" className="text-dark text-decoration-none small fw-bold hover-primary transition-all">About</Link>
+            <Link to="/" className={getNavClass('/')}>Home</Link>
+            <Link to="/collections" className={getNavClass('/collections')}>Collections</Link>
+            <Link to="/about" className={getNavClass('/about')}>About</Link>
           </nav>
         </div>
 
@@ -73,12 +79,12 @@ const Header = () => {
           {user ? (
             <Link to="/user/profile" className="d-flex align-items-center gap-2 text-decoration-none">
               <img
-                src={user.avatar || `https://ui-avatars.com/api/?name=${user.full_name}&background=random`}
-                alt={user.full_name}
+                src={user.avatarUrl || `https://ui-avatars.com/api/?name=${user.fullName}&background=random`}
+                alt={user.fullName}
                 className="rounded-circle border"
                 style={{ width: '32px', height: '32px', objectFit: 'cover' }}
               />
-              <span className="d-none d-lg-block small fw-bold text-dark">{user.full_name}</span>
+              <span className="d-none d-lg-block small fw-bold text-dark">{user.fullName}</span>
             </Link>
           ) : (
             <div className="d-flex align-items-center gap-3">

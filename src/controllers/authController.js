@@ -3,8 +3,7 @@ const axios = require('axios');
 const User = require('../models/User');
 const OTP = require('../models/OTP');
 const authService = require('../services/authService');
-const responseHelper = require('../utils/responseHelper');
-const response = require('../utils/response');
+const { successResponse, errorResponse } = require('../utils/responseHelper');
 
 /**
  * @desc    Login user
@@ -15,19 +14,13 @@ exports.login = async (req, res) => {
     const { email, password } = req.body;
     const result = await authService.authenticate(email, password);
 
-    return response.success(res, {
-      message: 'Login successful',
-      data: {
-        token: result.token,
-        user: result.user,
-        redirectUrl: result.redirectUrl
-      }
+    return successResponse(res, 'Login successful', {
+      token: result.token,
+      user: result.user,
+      redirectUrl: result.redirectUrl
     });
   } catch (err) {
-    return response.error(res, {
-      statusCode: 401,
-      message: err.message
-    });
+    return errorResponse(res, err.message, 401);
   }
 };
 
@@ -40,13 +33,7 @@ exports.sendOTP = async (req, res, next) => {
     const { email } = req.body;
     await authService.sendRegistrationOTP(email);
 
-    res.status(200).json({
-      success: true,
-      code: 200,
-      message: 'OTP has been sent to your email',
-      data: null,
-      timestamp: Math.floor(Date.now() / 1000)
-    });
+    return successResponse(res, 'OTP has been sent to your email');
   } catch (error) {
     next(error);
   }
@@ -66,22 +53,10 @@ exports.register = async (req, res, next) => {
       otp_code
     });
 
-    res.status(201).json({
-      success: true,
-      code: 201,
-      message: 'Registration successful',
-      data: {
-        token: result.token,
-        user: {
-          id: result.user._id,
-          full_name: result.user.full_name,
-          email: result.user.email,
-          role: result.user.role,
-          avatar_url: result.user.avatar_url || null
-        }
-      },
-      timestamp: Math.floor(Date.now() / 1000)
-    });
+    return successResponse(res, 'Registration successful', {
+      token: result.token,
+      user: result.user
+    }, null, 201);
   } catch (error) {
     next(error);
   }
@@ -96,12 +71,12 @@ exports.forgotPassword = async (req, res) => {
     const { email } = req.body;
 
     if (!email) {
-      return responseHelper.errorResponse(res, 'Email is required', 422, { email: 'Email is required' });
+      return errorResponse(res, 'Email is required', 422, { email: 'Email is required' });
     }
 
     const user = await User.findOne({ email });
     if (!user) {
-      return responseHelper.errorResponse(res, 'Email account does not exist', 422, { email: 'Email does not exist' });
+      return errorResponse(res, 'Email account does not exist', 422, { email: 'Email does not exist' });
     }
 
     const otpCode = authService.generateOTP ? authService.generateOTP() : Math.floor(100000 + Math.random() * 900000).toString();
@@ -118,10 +93,10 @@ exports.forgotPassword = async (req, res) => {
       await authService.sendOTPEmail(email, otpCode);
     }
 
-    return responseHelper.successResponse(res, 'OTP has been sent to your email');
+    return successResponse(res, 'OTP has been sent to your email');
   } catch (error) {
     console.error('Forgot Password Error:', error);
-    return responseHelper.errorResponse(res, 'Internal Server Error', 500);
+    return errorResponse(res, 'Internal Server Error', 500);
   }
 };
 
@@ -139,35 +114,35 @@ exports.resetPassword = async (req, res) => {
     if (!newPassword) errors.newPassword = 'New Password is required';
     
     if (Object.keys(errors).length > 0) {
-      return responseHelper.errorResponse(res, 'Validation failed', 422, errors);
+      return errorResponse(res, 'Validation failed', 422, errors);
     }
 
     const passwordRegex = /^(?=.*[0-9])(?=.*[!@#$%^&*])[a-zA-Z0-9!@#$%^&*]{8,}$/;
     if (!passwordRegex.test(newPassword)) {
-      return responseHelper.errorResponse(res, 'Password must be at least 8 characters, including numbers and special characters', 422, {
+      return errorResponse(res, 'Password must be at least 8 characters, including numbers and special characters', 422, {
         newPassword: 'Password does not meet security requirements'
       });
     }
 
     const isValid = await authService.verifyOTP(email, otp, 'reset_password');
     if (!isValid) {
-      return responseHelper.errorResponse(res, 'Invalid or expired OTP code', 422, {
+      return errorResponse(res, 'Invalid or expired OTP code', 422, {
         otp: 'Invalid or expired OTP'
       });
     }
 
     const user = await User.findOne({ email });
     if (!user) {
-      return responseHelper.errorResponse(res, 'User not found', 404);
+      return errorResponse(res, 'User not found', 404);
     }
 
     user.password = await authService.hashPassword(newPassword);
     await user.save();
 
-    return responseHelper.successResponse(res, 'Password has been updated successfully');
+    return successResponse(res, 'Password has been updated successfully');
   } catch (error) {
     console.error('Reset Password Error:', error);
-    return responseHelper.errorResponse(res, 'Internal Server Error', 500);
+    return errorResponse(res, 'Internal Server Error', 500);
   }
 };
 
@@ -181,10 +156,7 @@ exports.updateProfile = async (req, res) => {
     const user = await User.findById(req.user._id);
 
     if (!user) {
-      return response.error(res, {
-        statusCode: 404,
-        message: 'User not found',
-      });
+      return errorResponse(res, 'User not found', 404);
     }
 
     if (fullName) user.full_name = fullName;
@@ -194,27 +166,12 @@ exports.updateProfile = async (req, res) => {
 
     const updatedUser = await user.save();
 
-    return response.success(res, {
-      message: 'Profile updated successfully',
-      data: {
-        user: {
-          id: updatedUser._id,
-          full_name: updatedUser.full_name,
-          email: updatedUser.email,
-          avatar_url: updatedUser.avatar_url,
-          phone: updatedUser.phone,
-          dob: updatedUser.dob,
-          gender: updatedUser.gender,
-          role: updatedUser.role,
-        }
-      }
+    return successResponse(res, 'Profile updated successfully', {
+      user: updatedUser
     });
   } catch (err) {
     console.error('Update Profile Error:', err);
-    return response.error(res, {
-      statusCode: 500,
-      message: 'Server error while updating profile',
-    });
+    return errorResponse(res, 'Server error while updating profile', 500);
   }
 };
 
@@ -225,46 +182,25 @@ exports.updateProfile = async (req, res) => {
 exports.uploadAvatar = async (req, res) => {
   try {
     if (!req.file) {
-      return response.error(res, {
-        statusCode: 400,
-        message: 'Please upload an image file',
-      });
+      return errorResponse(res, 'Please upload an image file', 400);
     }
 
     const user = await User.findById(req.user._id);
     if (!user) {
-      return response.error(res, {
-        statusCode: 404,
-        message: 'User not found',
-      });
+      return errorResponse(res, 'User not found', 404);
     }
 
     // Update avatar URL
     user.avatar_url = req.file.path;
     await user.save();
 
-    return response.success(res, {
-      message: 'Avatar uploaded successfully',
-      data: {
-        avatarUrl: req.file.path,
-        user: {
-          id: user._id,
-          full_name: user.full_name,
-          email: user.email,
-          avatar_url: user.avatar_url,
-          phone: user.phone,
-          dob: user.dob,
-          gender: user.gender,
-          role: user.role
-        }
-      }
+    return successResponse(res, 'Avatar uploaded successfully', {
+      avatarUrl: req.file.path,
+      user
     });
   } catch (err) {
     console.error('Upload Avatar Error:', err);
-    return response.error(res, {
-      statusCode: 500,
-      message: 'Server error while uploading avatar',
-    });
+    return errorResponse(res, 'Server error while uploading avatar', 500);
   }
 };
 
@@ -283,10 +219,7 @@ exports.googleLogin = async (req, res) => {
     const { email, name, picture, sub } = googleRes.data;
 
     if (!email) {
-      return response.error(res, {
-        statusCode: 400,
-        message: 'Google account does not provide email',
-      });
+      return errorResponse(res, 'Google account does not provide email', 400);
     }
 
     const result = await authService.socialAuthenticate({
@@ -297,18 +230,12 @@ exports.googleLogin = async (req, res) => {
       provider_id: sub
     });
 
-    return response.success(res, {
-      message: 'Google login successful',
-      data: {
-        token: result.token,
-        user: result.user,
-      },
+    return successResponse(res, 'Google login successful', {
+      token: result.token,
+      user: result.user,
     });
   } catch (error) {
     console.error('Google Login Error:', error.response?.data || error.message);
-    return response.error(res, {
-      statusCode: 401,
-      message: 'Google authentication failed',
-    });
+    return errorResponse(res, 'Google authentication failed', 401);
   }
 };

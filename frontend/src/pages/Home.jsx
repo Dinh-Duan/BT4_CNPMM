@@ -64,7 +64,7 @@ const Home = () => {
           </div>
           <div className="row g-3">
             {categories?.map((cat) => (
-              <div key={cat._id} className="col-6 col-md-4 col-lg-2">
+              <div key={cat.id} className="col-6 col-md-4 col-lg-2">
                 <div className="bg-white rounded-4 p-4 text-center border shadow-sm hover-shadow transition-all cursor-pointer h-100">
                   <div className="bg-light rounded-circle p-3 mb-3 mx-auto d-flex align-items-center justify-content-center" style={{ width: '60px', height: '60px' }}>
                     <i className="fa-solid fa-tags text-primary fs-4"></i>
@@ -87,7 +87,7 @@ const Home = () => {
           </div>
           <div className="row g-4">
             {newArrivals?.map((product) => (
-              <div key={product._id} className="col-6 col-md-4 col-lg-3">
+              <div key={product.id} className="col-6 col-md-4 col-lg-3">
                 <ProductCard product={product} />
               </div>
             ))}
@@ -122,7 +122,7 @@ const Home = () => {
           </div>
           <div className="row g-4">
             {bestsellers?.map((product) => (
-              <div key={product._id} className="col-6 col-md-4 col-lg-3">
+              <div key={product.id} className="col-6 col-md-4 col-lg-3">
                 <ProductCard product={product} />
               </div>
             ))}

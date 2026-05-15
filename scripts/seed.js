@@ -1,333 +1,830 @@
 require('dotenv').config();
-const cloudinary = require('cloudinary').v2;
+const mongoose = require('mongoose');
 const connectDB = require('../src/config/db');
 
-// Import Models
 const User = require('../src/models/User');
+const Role = require('../src/models/Role');
+const Permission = require('../src/models/Permission');
+const RolePermission = require('../src/models/RolePermission');
+const UserRole = require('../src/models/UserRole');
+const Address = require('../src/models/Address');
+const SellerProfile = require('../src/models/SellerProfile');
+const Shop = require('../src/models/Shop');
+const SellerWallet = require('../src/models/SellerWallet');
+const SellerWalletTransaction = require('../src/models/SellerWalletTransaction');
 const Category = require('../src/models/Category');
 const Product = require('../src/models/Product');
-const Shop = require('../src/models/Shop');
-const Order = require('../src/models/Order');
+const ProductVariant = require('../src/models/ProductVariant');
+const ProductMedia = require('../src/models/ProductMedia');
+const ProductApproval = require('../src/models/ProductApproval');
 const Campaign = require('../src/models/Campaign');
+const CampaignTarget = require('../src/models/CampaignTarget');
 const Coupon = require('../src/models/Coupon');
+const CouponRedemption = require('../src/models/CouponRedemption');
+const PaymentOrder = require('../src/models/PaymentOrder');
+const Payment = require('../src/models/Payment');
+const Order = require('../src/models/Order');
+const OrderItem = require('../src/models/OrderItem');
+const OrderStatusHistory = require('../src/models/OrderStatusHistory');
+const OrderCancellation = require('../src/models/OrderCancellation');
 const Cart = require('../src/models/Cart');
+const CartItem = require('../src/models/CartItem');
+const Wishlist = require('../src/models/Wishlist');
+const ShippingPartner = require('../src/models/ShippingPartner');
+const Shipment = require('../src/models/Shipment');
+const ShipmentEvent = require('../src/models/ShipmentEvent');
+const ReturnRequest = require('../src/models/ReturnRequest');
+const ReturnEvidenceMedia = require('../src/models/ReturnEvidenceMedia');
+const Dispute = require('../src/models/Dispute');
+const Refund = require('../src/models/Refund');
+const RefundTransaction = require('../src/models/RefundTransaction');
+const ProductReview = require('../src/models/ProductReview');
+const ProductReviewMedia = require('../src/models/ProductReviewMedia');
+const ShopReview = require('../src/models/ShopReview');
+const ShippingReview = require('../src/models/ShippingReview');
+const Conversation = require('../src/models/Conversation');
+const Message = require('../src/models/Message');
+const ChatbotSession = require('../src/models/ChatbotSession');
+const ChatbotMessage = require('../src/models/ChatbotMessage');
+const Banner = require('../src/models/Banner');
+const HomepageSection = require('../src/models/HomepageSection');
+const FeaturedCategory = require('../src/models/FeaturedCategory');
+const Post = require('../src/models/Post');
+const StaticPage = require('../src/models/StaticPage');
+const AuditLog = require('../src/models/AuditLog');
 const Notification = require('../src/models/Notification');
 const CoinTransaction = require('../src/models/CoinTransaction');
+const PlatformFeeSetting = require('../src/models/PlatformFeeSetting');
+const CoinSetting = require('../src/models/CoinSetting');
+const WithdrawRequest = require('../src/models/WithdrawRequest');
 const OTP = require('../src/models/OTP');
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+const bcrypt = require('bcryptjs');
 
-// Ảnh mẫu từ Unsplash để upload lên Cloudinary (mỗi sản phẩm 2-3 ảnh)
-const productImages = [
-  { slug: 'ao-thun-ute-blue',   url: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600&q=80', public_id: 'uteshop/products/ao-thun-ute-blue' },
-  { slug: 'ao-thun-ute-blue-2', url: 'https://images.unsplash.com/photo-1503341504253-dff4815485f1?w=600&q=80', public_id: 'uteshop/products/ao-thun-ute-blue-2' },
-  { slug: 'ao-thun-ute-blue-3', url: 'https://images.unsplash.com/photo-1618354691373-d851c5c3a990?w=600&q=80', public_id: 'uteshop/products/ao-thun-ute-blue-3' },
-  { slug: 'ao-polo-ute',        url: 'https://images.unsplash.com/photo-1586790170083-2f9ceadc732d?w=600&q=80', public_id: 'uteshop/products/ao-polo-ute' },
-  { slug: 'ao-polo-ute-2',      url: 'https://images.unsplash.com/photo-1571945153237-4929e783af4a?w=600&q=80', public_id: 'uteshop/products/ao-polo-ute-2' },
-  { slug: 'non-ute-classic',    url: 'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=600&q=80', public_id: 'uteshop/products/non-ute-classic' },
-  { slug: 'non-ute-classic-2',  url: 'https://images.unsplash.com/photo-1575428652377-a2d80e2277fc?w=600&q=80', public_id: 'uteshop/products/non-ute-classic-2' },
-  { slug: 'giao-trinh-triet',   url: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=600&q=80', public_id: 'uteshop/products/giao-trinh-triet' },
-  { slug: 'giao-trinh-triet-2', url: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&q=80',   public_id: 'uteshop/products/giao-trinh-triet-2' },
-  { slug: 'giao-trinh-cntt',    url: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=600&q=80', public_id: 'uteshop/products/giao-trinh-cntt' },
-  { slug: 'giao-trinh-cntt-2',  url: 'https://images.unsplash.com/photo-1509966756634-9c23dd6e6815?w=600&q=80', public_id: 'uteshop/products/giao-trinh-cntt-2' },
-  { slug: 'but-bi-ute',         url: 'https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?w=600&q=80', public_id: 'uteshop/products/but-bi-ute' },
-  { slug: 'but-bi-ute-2',       url: 'https://images.unsplash.com/photo-1596638787647-904d822d751e?w=600&q=80', public_id: 'uteshop/products/but-bi-ute-2' },
-  { slug: 'vo-ghi-ute',         url: 'https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=600&q=80', public_id: 'uteshop/products/vo-ghi-ute' },
-  { slug: 'vo-ghi-ute-2',       url: 'https://images.unsplash.com/photo-1531346878377-a5be20888e57?w=600&q=80', public_id: 'uteshop/products/vo-ghi-ute-2' },
-  { slug: 'gau-bong-ute',       url: 'https://images.unsplash.com/photo-1559454403-b8fb88521f11?w=600&q=80',   public_id: 'uteshop/products/gau-bong-ute' },
-  { slug: 'gau-bong-ute-2',     url: 'https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?w=600&q=80', public_id: 'uteshop/products/gau-bong-ute-2' },
-  { slug: 'moc-khoa-ute',       url: 'https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?w=600&q=80', public_id: 'uteshop/products/moc-khoa-ute' },
-  { slug: 'chuot-logitech',     url: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=600&q=80', public_id: 'uteshop/products/chuot-logitech' },
-  { slug: 'chuot-logitech-2',   url: 'https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?w=600&q=80', public_id: 'uteshop/products/chuot-logitech-2' },
-  { slug: 'ban-phim-co',        url: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=600&q=80', public_id: 'uteshop/products/ban-phim-co' },
-  { slug: 'ban-phim-co-2',      url: 'https://images.unsplash.com/photo-1541140532154-b024d705b90a?w=600&q=80', public_id: 'uteshop/products/ban-phim-co-2' },
-  { slug: 'tai-nghe-sony',      url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&q=80', public_id: 'uteshop/products/tai-nghe-sony' },
-  { slug: 'tai-nghe-sony-2',    url: 'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=600&q=80', public_id: 'uteshop/products/tai-nghe-sony-2' },
-  { slug: 'tai-nghe-sony-3',    url: 'https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?w=600&q=80', public_id: 'uteshop/products/tai-nghe-sony-3' },
-];
-
-
-
-const uploadToCloudinary = async (item) => {
-  try {
-    console.log(`  📤 Uploading: ${item.slug}...`);
-    const result = await cloudinary.uploader.upload(item.url, {
-      public_id: item.public_id,
-      overwrite: true,
-      folder: undefined, // public_id already contains folder
-      resource_type: 'image',
-    });
-    console.log(`  ✅ Uploaded: ${item.slug} -> ${result.secure_url}`);
-    return { slug: item.slug, url: result.secure_url };
-  } catch (err) {
-    console.error(`  ❌ Failed to upload ${item.slug}:`, err.message);
-    return { slug: item.slug, url: item.url }; // fallback to original
-  }
-};
-
-const seedData = async () => {
+const seedFashionData = async () => {
   try {
     await connectDB();
 
-    // Upload ảnh lên Cloudinary
-    console.log('\n☁️  Uploading product images to Cloudinary...');
-    const uploadedImages = {};
-    for (const img of productImages) {
-      const result = await uploadToCloudinary(img);
-      uploadedImages[img.slug] = result.url;
+    const hashedPassword = await bcrypt.hash('password123', 10);
+
+    console.log('🧹 Clearing all collections...');
+
+    const collections = Object.keys(mongoose.connection.collections);
+    for (const collectionName of collections) {
+      await mongoose.connection.collections[collectionName].deleteMany({});
     }
-    console.log('\n✅ All images uploaded!\n');
 
-    // Xóa dữ liệu cũ
-    console.log('🧹 Clearing old data...');
-    await Promise.all([
-      User.deleteMany({}),
-      Category.deleteMany({}),
-      Product.deleteMany({}),
-      Shop.deleteMany({}),
-      Order.deleteMany({}),
-      Campaign.deleteMany({}),
-      Coupon.deleteMany({}),
-      Cart.deleteMany({}),
-      Notification.deleteMany({}),
-      CoinTransaction.deleteMany({}),
-      OTP.deleteMany({})
+    const imageUrl = 'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635722/download_11_p83s9g.jpg';
+
+    console.log('🔑 Seeding Permissions & Roles...');
+    const permissions = await Permission.insertMany([
+      { name: 'USER_VIEW', module: 'User' },
+      { name: 'USER_EDIT', module: 'User' },
+      { name: 'PRODUCT_MANAGE', module: 'Product' },
+      { name: 'PRODUCT_APPROVE', module: 'Product' },
+      { name: 'ORDER_VIEW', module: 'Order' },
+      { name: 'FINANCE_MANAGE', module: 'Finance' }
     ]);
 
-    // Seed Shop
-    const shop = await Shop.create({
-      name: 'UTEShop Official Store',
-      address: '01 Võ Văn Ngân, Linh Chiểu, Thủ Đức, TP.HCM',
-      phone: '02837221223',
-      logo_url: 'https://ute.edu.vn/logo.png',
-      description: 'Cửa hàng chính thức của trường ĐH Sư phạm Kỹ thuật TP.HCM'
+    const adminRole = await Role.create({ name: 'ADMIN', description: 'Quản trị viên tối cao' });
+    const managerRole = await Role.create({ name: 'MANAGER', description: 'Quản lý vận hành' });
+    const sellerRole = await Role.create({ name: 'SELLER', description: 'Đối tác bán hàng' });
+    const customerRole = await Role.create({ name: 'CUSTOMER', description: 'Khách hàng mua sắm' });
+
+    await RolePermission.insertMany([
+      { role_id: adminRole._id, permission_id: permissions[0]._id },
+      { role_id: adminRole._id, permission_id: permissions[1]._id },
+      { role_id: adminRole._id, permission_id: permissions[2]._id },
+      { role_id: adminRole._id, permission_id: permissions[3]._id },
+      { role_id: adminRole._id, permission_id: permissions[4]._id },
+      { role_id: adminRole._id, permission_id: permissions[5]._id },
+      { role_id: managerRole._id, permission_id: permissions[2]._id },
+      { role_id: managerRole._id, permission_id: permissions[3]._id }
+    ]);
+
+    console.log('👥 Seeding Users...');
+    const admin = await User.create({
+      full_name: 'UTEShop Admin',
+      email: 'admin@uteshop.vn',
+      password: hashedPassword,
+      status: 'active'
     });
 
-    // Seed Users
-    const users = await User.insertMany([
-      { full_name: 'Admin System', email: 'admin@uteshop.vn', password: 'password123', role: 'admin', status: 'active' },
-      { full_name: 'Vendor Nguyễn Văn A', email: 'vendor@gmail.com', password: 'password123', role: 'vendor', status: 'active' },
-      { full_name: 'Customer Trần Thị B', email: 'customer1@gmail.com', password: 'password123', role: 'customer', status: 'active', coin_balance: 500, addresses: [{ label: 'KTX Khu A', recipient_name: 'Trần Thị B', recipient_phone: '0901234567', street_address: 'Phòng 402, KTX Khu A' }] },
-      { full_name: 'Customer Lê Văn C', email: 'customer2@gmail.com', password: 'password123', role: 'customer', status: 'active', coin_balance: 200 },
-      { full_name: 'Shipper Hoàng Văn D', email: 'shipper@gmail.com', password: 'password123', role: 'shipper', status: 'active', shipper_details: { vehicle_type: 'Xe máy', license_plate: '59-X1 123.45', is_available: true } }
-    ]);
-
-    // Seed Categories
-    const categories = await Category.insertMany([
-      { name: 'Đồng phục', slug: 'dong-phuc', description: 'Đồ đồng phục các khoa' },
-      { name: 'Sách & Giáo trình', slug: 'sach-giao-trinh', description: 'Tài liệu học tập chính quy' },
-      { name: 'Văn phòng phẩm', slug: 'van-phong-pham', description: 'Bút, vở, dụng cụ học tập' },
-      { name: 'Quà lưu niệm', slug: 'qua-luu-niem', description: 'Gấu bông, móc khóa logo UTE' },
-      { name: 'Đồ điện tử', slug: 'do-dien-tu', description: 'Chuột, bàn phím, phụ kiện máy tính' }
-    ]);
-
-    // Seed Products với Cloudinary images
-    console.log('📦 Seeding products with Cloudinary images...');
-    const products = await Product.insertMany([
-      // Đồng phục (cat 0)
-      {
-        name: 'Áo thun UTE Blue', slug: 'ao-thun-ute-blue', base_price: 120000,
-        shop: shop._id, category: categories[0]._id, sku: 'UTE-AT-01',
-        description: 'Áo thun cotton 100%, thêu logo UTE ngực trái. Phong cách trẻ trung, thoáng mát.',
-        average_rating: 4.8,
-        variants: [
-          { variant_name: 'Size', variant_value: 'S', stock_quantity: 30, sku: 'UTE-AT-01-S' },
-          { variant_name: 'Size', variant_value: 'M', stock_quantity: 50, sku: 'UTE-AT-01-M' },
-          { variant_name: 'Size', variant_value: 'L', stock_quantity: 40, sku: 'UTE-AT-01-L' },
-          { variant_name: 'Size', variant_value: 'XL', stock_quantity: 20, sku: 'UTE-AT-01-XL' },
-        ],
-        media: [{ media_type: 'image', media_url: uploadedImages['ao-thun-ute-blue'], sort_order: 0 }]
-      },
-      {
-        name: 'Áo Polo UTE Premium', slug: 'ao-polo-ute', base_price: 185000,
-        shop: shop._id, category: categories[0]._id, sku: 'UTE-AP-01',
-        description: 'Áo polo cao cấp, vải cotton pique, form dáng lịch sự. Phù hợp mặc đi học và các dịp trang trọng.',
-        average_rating: 4.6,
-        variants: [
-          { variant_name: 'Size', variant_value: 'M', stock_quantity: 35, sku: 'UTE-AP-01-M' },
-          { variant_name: 'Size', variant_value: 'L', stock_quantity: 30, sku: 'UTE-AP-01-L' },
-        ],
-        media: [{ media_type: 'image', media_url: uploadedImages['ao-polo-ute'], sort_order: 0 }]
-      },
-      {
-        name: 'Nón Lưỡi Trai UTE Classic', slug: 'non-ute-classic', base_price: 75000,
-        shop: shop._id, category: categories[0]._id, sku: 'UTE-NON-01',
-        description: 'Nón lưỡi trai thêu logo UTE nổi bật. Chất liệu vải canvas bền chắc, điều chỉnh được kích cỡ.',
-        average_rating: 4.5, sold_count: 320, review_count: 89,
-        variants: [{ variant_name: 'Màu', variant_value: 'Xanh Navy', stock_quantity: 60, sku: 'UTE-NON-01-NAVY' }],
-        media: [
-          { media_type: 'image', media_url: uploadedImages['non-ute-classic'], sort_order: 0 },
-          { media_type: 'image', media_url: uploadedImages['non-ute-classic-2'], sort_order: 1 }
-        ]
-      },
-      // Sách (cat 1)
-      {
-        name: 'Giáo trình Triết học Mác-Lênin', slug: 'giao-trinh-triet', base_price: 45000,
-        shop: shop._id, category: categories[1]._id, sku: 'UTE-GT-01',
-        description: 'Giáo trình Triết học Mác-Lênin dùng trong chương trình đại học. Bản mới nhất năm 2024.',
-        average_rating: 4.2, sold_count: 520, review_count: 134,
-        variants: [{ variant_name: 'Phiên bản', variant_value: '2024', stock_quantity: 100, sku: 'UTE-GT-01-2024' }],
-        media: [
-          { media_type: 'image', media_url: uploadedImages['giao-trinh-triet'], sort_order: 0 },
-          { media_type: 'image', media_url: uploadedImages['giao-trinh-triet-2'], sort_order: 1 }
-        ]
-      },
-      {
-        name: 'Giáo trình Công nghệ Thông tin', slug: 'giao-trinh-cntt', base_price: 65000,
-        shop: shop._id, category: categories[1]._id, sku: 'UTE-GT-02',
-        description: 'Tài liệu học tập chuyên ngành CNTT tại UTE. Bao gồm lý thuyết và bài tập thực hành.',
-        average_rating: 4.7, sold_count: 380, review_count: 98,
-        variants: [{ variant_name: 'Phiên bản', variant_value: '2025', stock_quantity: 80, sku: 'UTE-GT-02-2025' }],
-        media: [
-          { media_type: 'image', media_url: uploadedImages['giao-trinh-cntt'], sort_order: 0 },
-          { media_type: 'image', media_url: uploadedImages['giao-trinh-cntt-2'], sort_order: 1 }
-        ]
-      },
-      // Văn phòng phẩm (cat 2)
-      {
-        name: 'Bút bi Logo UTE (Hộp 10 cái)', slug: 'but-bi-ute', base_price: 45000,
-        shop: shop._id, category: categories[2]._id, sku: 'UTE-VP-01',
-        description: 'Bút bi xanh mực trơn, in logo UTE. Dùng cho học tập và làm việc hàng ngày.',
-        average_rating: 4.3, sold_count: 1200, review_count: 210,
-        variants: [{ variant_name: 'Màu mực', variant_value: 'Xanh', stock_quantity: 500, sku: 'UTE-VP-01-BLUE' }],
-        media: [
-          { media_type: 'image', media_url: uploadedImages['but-bi-ute'], sort_order: 0 },
-          { media_type: 'image', media_url: uploadedImages['but-bi-ute-2'], sort_order: 1 }
-        ]
-      },
-      {
-        name: 'Vở ghi UTE 200 trang', slug: 'vo-ghi-ute', base_price: 25000,
-        shop: shop._id, category: categories[2]._id, sku: 'UTE-VP-02',
-        description: 'Vở học sinh 200 trang, bìa cứng in logo UTE. Giấy trắng mịn, kẻ dòng đều.',
-        average_rating: 4.4, sold_count: 870, review_count: 156,
-        variants: [{ variant_name: 'Số trang', variant_value: '200', stock_quantity: 300, sku: 'UTE-VP-02-200' }],
-        media: [
-          { media_type: 'image', media_url: uploadedImages['vo-ghi-ute'], sort_order: 0 },
-          { media_type: 'image', media_url: uploadedImages['vo-ghi-ute-2'], sort_order: 1 }
-        ]
-      },
-      // Quà lưu niệm (cat 3)
-      {
-        name: 'Gấu bông UTE 20cm', slug: 'gau-bong-ute', base_price: 85000,
-        shop: shop._id, category: categories[3]._id, sku: 'UTE-QL-01',
-        description: 'Gấu bông nhồi bông cao cấp, mặc đồng phục UTE thu nhỏ. Quà tặng ý nghĩa cho sinh viên.',
-        average_rating: 4.9, sold_count: 450, review_count: 203,
-        variants: [{ variant_name: 'Kích cỡ', variant_value: '20cm', stock_quantity: 20, sku: 'UTE-QL-01-20' }],
-        media: [
-          { media_type: 'image', media_url: uploadedImages['gau-bong-ute'], sort_order: 0 },
-          { media_type: 'image', media_url: uploadedImages['gau-bong-ute-2'], sort_order: 1 }
-        ]
-      },
-      {
-        name: 'Móc khóa Logo UTE Kim loại', slug: 'moc-khoa-ute', base_price: 35000,
-        shop: shop._id, category: categories[3]._id, sku: 'UTE-QL-02',
-        description: 'Móc khóa kim loại khắc logo UTE chất lượng cao. Không gỉ, bền đẹp theo thời gian.',
-        average_rating: 4.6,
-        variants: [{ variant_name: 'Màu', variant_value: 'Vàng Gold', stock_quantity: 100, sku: 'UTE-QL-02-GOLD' }],
-        media: [{ media_type: 'image', media_url: uploadedImages['moc-khoa-ute'], sort_order: 0 }]
-      },
-      // Đồ điện tử (cat 4)
-      {
-        name: 'Chuột không dây Logitech M185', slug: 'chuot-logitech', base_price: 250000,
-        shop: shop._id, category: categories[4]._id, sku: 'UTE-DT-01',
-        description: 'Chuột không dây Logitech M185. Kết nối USB Nano, pin AA dùng được 12 tháng. Nhỏ gọn, phù hợp cầm tay.',
-        average_rating: 4.7, sold_count: 690, review_count: 178,
-        variants: [
-          { variant_name: 'Màu', variant_value: 'Đen', stock_quantity: 15, sku: 'UTE-DT-01-BLACK' },
-          { variant_name: 'Màu', variant_value: 'Xám', stock_quantity: 10, sku: 'UTE-DT-01-GREY' }
-        ],
-        media: [
-          { media_type: 'image', media_url: uploadedImages['chuot-logitech'], sort_order: 0 },
-          { media_type: 'image', media_url: uploadedImages['chuot-logitech-2'], sort_order: 1 }
-        ]
-      },
-      {
-        name: 'Bàn phím cơ Gaming RK61', slug: 'ban-phim-co', base_price: 850000,
-        shop: shop._id, category: categories[4]._id, sku: 'UTE-DT-02',
-        description: 'Bàn phím cơ 60% RK61, switch Red/Brown lựa chọn. LED RGB backlight, kết nối Bluetooth + USB.',
-        average_rating: 4.5, sold_count: 230, review_count: 87,
-        variants: [
-          { variant_name: 'Switch', variant_value: 'Red', stock_quantity: 8, additional_price: 0, sku: 'UTE-DT-02-RED' },
-          { variant_name: 'Switch', variant_value: 'Brown', stock_quantity: 8, additional_price: 50000, sku: 'UTE-DT-02-BROWN' }
-        ],
-        media: [
-          { media_type: 'image', media_url: uploadedImages['ban-phim-co'], sort_order: 0 },
-          { media_type: 'image', media_url: uploadedImages['ban-phim-co-2'], sort_order: 1 }
-        ]
-      },
-      {
-        name: 'Tai nghe Sony WH-1000XM4', slug: 'tai-nghe-sony', base_price: 3500000,
-        shop: shop._id, category: categories[4]._id, sku: 'UTE-DT-03',
-        description: 'Tai nghe chống ồn cao cấp Sony WH-1000XM4. Pin 30 giờ, Bluetooth 5.0, chất lượng âm thanh Hi-Res.',
-        average_rating: 4.9, sold_count: 145, review_count: 112,
-        variants: [
-          { variant_name: 'Màu', variant_value: 'Đen', stock_quantity: 5, sku: 'UTE-DT-03-BLACK' },
-          { variant_name: 'Màu', variant_value: 'Bạc', stock_quantity: 3, sku: 'UTE-DT-03-SILVER' }
-        ],
-        media: [
-          { media_type: 'image', media_url: uploadedImages['tai-nghe-sony'], sort_order: 0 },
-          { media_type: 'image', media_url: uploadedImages['tai-nghe-sony-2'], sort_order: 1 },
-          { media_type: 'image', media_url: uploadedImages['tai-nghe-sony-3'], sort_order: 2 }
-        ]
-      },
-    ]);
-    console.log(`  ✅ ${products.length} products seeded with Cloudinary images!\n`);
-
-    // Seed Campaigns & Coupons
-    const now = new Date();
-    const campaign = await Campaign.create({
-      name: 'Chào mừng Tân Sinh Viên 2026', slug: 'chao-tan-sv-2026',
-      description: 'Giảm giá 10% toàn bộ sản phẩm cho sinh viên năm nhất. Dùng mã UTE10 khi thanh toán.',
-      start_at: now, end_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      type: 'discount', value: 10, status: 'active'
+    const manager = await User.create({
+      full_name: 'UTEShop Manager',
+      email: 'manager@uteshop.vn',
+      password: hashedPassword,
+      status: 'active'
     });
-    await Coupon.insertMany([
-      { code: 'UTE10', type: 'percent', value: 10, campaign: campaign._id, status: 'active' },
-      { code: 'WELCOME50', type: 'fixed_amount', value: 50000, min_order_total: 200000, status: 'active' },
-      { code: 'FREESHIP', type: 'fixed_amount', value: 15000, status: 'active' },
-      { code: 'COINBACK', type: 'percent', value: 5, status: 'active' },
-      { code: 'SV-GIOI', type: 'percent', value: 20, status: 'active' }
+
+    const sellers = await User.insertMany([
+      { full_name: 'Fashion Guru', email: 'fashion@gmail.com', password: hashedPassword, status: 'active' },
+      { full_name: 'Sneaker Head', email: 'sneaker@gmail.com', password: hashedPassword, status: 'active' },
+      { full_name: 'Tech Master', email: 'tech@gmail.com', password: hashedPassword, status: 'active' }
     ]);
 
-    // Seed Orders
-    const orders = await Order.insertMany([
-      { order_code: 'ORD001', customer: users[2]._id, shipper: users[4]._id, status: 'completed', total_base: 120000, shipping_fee: 15000, total_final: 135000, payment_status: 'paid', items: [{ product: products[0]._id, quantity: 1, price_at_buy: 120000 }], history: [{ status: 'pending' }, { status: 'completed', note: 'Giao hàng thành công' }] },
-      { order_code: 'ORD002', customer: users[3]._id, status: 'pending', total_base: 45000, total_final: 45000, items: [{ product: products[3]._id, quantity: 1, price_at_buy: 45000 }] },
-      { order_code: 'ORD003', customer: users[2]._id, status: 'shipping', total_base: 85000, total_final: 85000, items: [{ product: products[7]._id, quantity: 1, price_at_buy: 85000 }] },
-      { order_code: 'ORD004', customer: users[3]._id, status: 'cancelled', total_base: 45000, total_final: 45000, items: [{ product: products[5]._id, quantity: 1, price_at_buy: 45000 }], cancellation: { user: users[3]._id, reason: 'Đặt nhầm' } },
-      { order_code: 'ORD005', customer: users[2]._id, status: 'pending', total_base: 250000, total_final: 250000, items: [{ product: products[9]._id, quantity: 1, price_at_buy: 250000 }] }
+    const customers = await User.insertMany([
+      { full_name: 'Nguyen Thanh Tung', email: 'tung@gmail.com', password: hashedPassword, status: 'active', coin_balance: 5000, dob: '1998-12-23', gender: 'male' },
+      { full_name: 'Le Minh Hang', email: 'hang@gmail.com', password: hashedPassword, status: 'active', coin_balance: 2000 }
     ]);
 
-    // Seed Carts
-    await Cart.insertMany(users.filter(u => u.role === 'customer').map(u => ({
-      user: u._id, items: [{ product: products[0]._id, quantity: 1 }]
-    })));
+    await UserRole.insertMany([
+      { user_id: admin._id, role_id: adminRole._id },
+      { user_id: manager._id, role_id: managerRole._id },
+      { user_id: sellers[0]._id, role_id: sellerRole._id },
+      { user_id: sellers[1]._id, role_id: sellerRole._id },
+      { user_id: sellers[2]._id, role_id: sellerRole._id },
+      { user_id: customers[0]._id, role_id: customerRole._id },
+      { user_id: customers[1]._id, role_id: customerRole._id }
+    ]);
 
-    // Seed Notifications
+    console.log('📍 Seeding Addresses...');
+    await Address.insertMany([
+      {
+        user_id: customers[0]._id,
+        label: 'Nha rieng',
+        recipient_name: 'Thanh Tung',
+        recipient_phone: '0901112223',
+        street_address: '456 Le Van Viet, Thu Duc',
+        city: 'TP.HCM',
+        is_default: true
+      },
+      {
+        user_id: customers[1]._id,
+        label: 'Van phong',
+        recipient_name: 'Minh Hang',
+        recipient_phone: '0903334445',
+        street_address: '123 Vo Van Ngan, Thu Duc',
+        city: 'TP.HCM',
+        is_default: true
+      }
+    ]);
+
+    console.log('🏬 Seeding Seller Profiles & Shops...');
+    await SellerProfile.insertMany([
+      {
+        user_id: sellers[0]._id,
+        gst_number: 'GST-001',
+        bank_name: 'Vietcombank',
+        bank_account_name: 'Fashion Guru',
+        bank_account_number: '0123456789',
+        pickup_address: '12 Nguyen Hue, TP.HCM',
+        status: 'active',
+        approved_by: admin._id,
+        approved_at: new Date()
+      },
+      {
+        user_id: sellers[1]._id,
+        gst_number: 'GST-002',
+        bank_name: 'ACB',
+        bank_account_name: 'Sneaker Head',
+        bank_account_number: '9876543210',
+        pickup_address: '99 Le Loi, Dong Nai',
+        status: 'active',
+        approved_by: admin._id,
+        approved_at: new Date()
+      },
+      {
+        user_id: sellers[2]._id,
+        gst_number: 'GST-003',
+        bank_name: 'Techcombank',
+        bank_account_name: 'Tech Master',
+        bank_account_number: '1122334455',
+        pickup_address: '50 Vo Van Ngan, Thu Duc',
+        status: 'active',
+        approved_by: admin._id,
+        approved_at: new Date()
+      }
+    ]);
+
+    const fashionShop = await Shop.create({
+      name: 'GUMAC Fashion Store',
+      owner_user_id: sellers[0]._id,
+      slug: 'gumac-fashion-store',
+      address: 'TP.HCM',
+      phone: '19001234',
+      logo_url: imageUrl,
+      banner_url: imageUrl,
+      description: 'Thoi trang nu thiet ke cao cap',
+      rating: 4.8,
+      followers: 125000,
+      response_rate: 99,
+      joined_at: new Date('2021-01-01'),
+      response_time: 'within minutes'
+    });
+
+    const sneakerShop = await Shop.create({
+      name: 'Bitis Hunter Official',
+      owner_user_id: sellers[1]._id,
+      slug: 'bitis-hunter-official',
+      address: 'Dong Nai',
+      phone: '19005678',
+      logo_url: imageUrl,
+      banner_url: imageUrl,
+      description: 'Nang niu ban chan Viet',
+      rating: 4.9,
+      followers: 85000,
+      response_rate: 95,
+      joined_at: new Date('2022-05-15'),
+      response_time: 'within hours'
+    });
+
+    const techShop = await Shop.create({
+      name: 'Tech World',
+      owner_user_id: sellers[2]._id,
+      slug: 'tech-world',
+      address: 'TP.HCM',
+      phone: '19009999',
+      logo_url: 'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635484/images_cheyul.jpg',
+      banner_url: 'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635484/images_cheyul.jpg',
+      description: 'Thế giới công nghệ chính hãng',
+      rating: 4.7,
+      followers: 42000,
+      response_rate: 92,
+      joined_at: new Date('2023-10-10'),
+      response_time: 'within a day'
+    });
+
+    await SellerWallet.insertMany([
+      { shop_id: fashionShop._id, total_balance: 15000000, pending_balance: 5000000, available_balance: 10000000 },
+      { shop_id: sneakerShop._id, total_balance: 8000000, pending_balance: 3000000, available_balance: 5000000 },
+      { shop_id: techShop._id, total_balance: 0, pending_balance: 0, available_balance: 0 }
+    ]);
+
+    console.log('📂 Seeding Categories...');
+    const catMen = await Category.create({ name: 'Men', slug: 'men' });
+    const catWomen = await Category.create({ name: 'Women', slug: 'women' });
+    const catAccessories = await Category.create({ name: 'Accessories', slug: 'accessories' });
+
+    const subMenTshirt = await Category.create({ name: 'Men T-Shirt', slug: 'men-tshirt', parent_id: catMen._id });
+    const subWomenDress = await Category.create({ name: 'Women Dress', slug: 'women-dress', parent_id: catWomen._id });
+    const subAccessoriesBag = await Category.create({ name: 'Bags', slug: 'bags', parent_id: catAccessories._id });
+
+    // New categories
+    const catComputer = await Category.create({ name: 'Máy tính', slug: 'may-tinh' });
+    const catPhone = await Category.create({ name: 'Điện thoại', slug: 'dien-thoai' });
+    const catWatch = await Category.create({ name: 'Đồng hồ', slug: 'dong-ho', parent_id: catAccessories._id });
+    const catCamera = await Category.create({ name: 'Máy ảnh', slug: 'may-anh', parent_id: catAccessories._id });
+
+    console.log('👗 Seeding Products...');
+    // Existing products
+    const p1 = await Product.create({
+      shop_id: fashionShop._id,
+      category_id: subWomenDress._id,
+      name: 'Vintage Floral Dress',
+      slug: 'vintage-floral-dress',
+      description: '<p>A beautiful vintage-inspired floral dress perfect for summer outings. Made from 100% breathable cotton, this dress features a flattering A-line silhouette and delicate puff sleeves.</p><ul><li>Material: 100% Cotton</li><li>Pattern: Floral Print</li><li>Sleeve: Short Puff Sleeves</li><li>Length: Mid-calf</li></ul>',
+      mrp_price: 500000,
+      selling_price: 450000,
+      sku: 'GU-DX-01',
+      approval_status: 'approved'
+    });
+
+    const pRelated = await Product.create({
+      shop_id: fashionShop._id,
+      category_id: subWomenDress._id,
+      name: 'Bohemian Summer Maxi',
+      slug: 'bohemian-summer-maxi',
+      description: 'Flowy bohemian style maxi dress with intricate patterns.',
+      mrp_price: 750000,
+      selling_price: 680000,
+      sku: 'GU-DX-02',
+      approval_status: 'approved'
+    });
+
+    await ProductMedia.insertMany([
+      { product_id: pRelated._id, media_type: 'image', media_url: imageUrl, sort_order: 1 }
+    ]);
+
+    const p2 = await Product.create({
+      shop_id: sneakerShop._id,
+      category_id: catMen._id,
+      name: 'Bitis Hunter X',
+      slug: 'bitis-hunter-x',
+      description: 'Everyday sneaker',
+      mrp_price: 1100000,
+      selling_price: 999000,
+      sku: 'BH-X-2026',
+      approval_status: 'approved'
+    });
+
+    const p3 = await Product.create({
+      shop_id: fashionShop._id,
+      category_id: subMenTshirt._id,
+      name: 'Cotton T-Shirt',
+      slug: 'cotton-tshirt',
+      description: 'Cotton 100%',
+      mrp_price: 280000,
+      selling_price: 250000,
+      sku: 'UT-AT-22',
+      approval_status: 'pending'
+    });
+
+    const v1 = await ProductVariant.create({
+      product_id: p1._id,
+      attributes: { size: 'S', color: 'Pink' },
+      stock_quantity: 20,
+      additional_price: 0,
+      sku: 'GU-DX-01-S-PK'
+    });
+
+    const v2 = await ProductVariant.create({
+      product_id: p1._id,
+      attributes: { size: 'M', color: 'Pink' },
+      stock_quantity: 15,
+      additional_price: 0,
+      sku: 'GU-DX-01-M-PK'
+    });
+
+    const v3 = await ProductVariant.create({
+      product_id: p2._id,
+      attributes: { size: '40', color: 'Gray' },
+      stock_quantity: 30,
+      additional_price: 0,
+      sku: 'BH-X-40-GR'
+    });
+
+    await ProductMedia.insertMany([
+      { product_id: p1._id, media_type: 'image', media_url: imageUrl, sort_order: 1 },
+      { product_id: p1._id, media_type: 'image', media_url: imageUrl, sort_order: 2 },
+      { product_id: p2._id, media_type: 'image', media_url: imageUrl, sort_order: 1 },
+      { product_id: p3._id, media_type: 'image', media_url: imageUrl, sort_order: 1 }
+    ]);
+
+    // NEW PRODUCTS SEEDING
+    const newProductsData = [
+      {
+        category: catComputer,
+        shop: techShop,
+        prefix: 'COMP',
+        basePrice: 15000000,
+        images: [
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635483/download_2_ear0t1.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635484/download_1_bmxgdl.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635484/images_cheyul.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635484/download_jjnu3b.jpg'
+        ]
+      },
+      {
+        category: catPhone,
+        shop: techShop,
+        prefix: 'PHON',
+        basePrice: 10000000,
+        images: [
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635622/download_7_wt0ash.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635622/download_5_fqcbqh.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635622/download_6_hy16sv.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635622/download_4_bbhc2d.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635623/download_3_tvzrh7.jpg'
+        ]
+      },
+      {
+        category: catMen,
+        shop: fashionShop,
+        prefix: 'CLOT',
+        basePrice: 600000,
+        images: [
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635722/download_12_uadxf9.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635722/download_10_dkmvhc.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635722/download_13_wswbck.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635723/download_9_wb2s3i.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635722/download_11_p83s9g.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635723/download_8_j5mubh.jpg'
+        ]
+      },
+      {
+        category: catWatch,
+        shop: fashionShop,
+        prefix: 'WATC',
+        basePrice: 2500000,
+        images: [
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635870/download_17_hn9j4t.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635870/download_16_ayhzea.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635870/download_15_jhojon.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635871/download_14_tzqesh.jpg'
+        ]
+      },
+      {
+        category: catCamera,
+        shop: techShop,
+        prefix: 'CAME',
+        basePrice: 12000000,
+        images: [
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635966/download_21_mgbb6j.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635966/download_22_lbqh6k.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635966/download_20_ipylki.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635967/download_19_hmv5nz.jpg',
+          'https://res.cloudinary.com/dmxxo6wgl/image/upload/v1778635967/download_18_pyel94.jpg'
+        ]
+      }
+    ];
+
+    for (const group of newProductsData) {
+      for (let i = 0; i < group.images.length; i++) {
+        const product = await Product.create({
+          shop_id: group.shop._id,
+          category_id: group.category._id,
+          name: `${group.category.name} Premium Model ${i + 1}`,
+          slug: `${group.category.slug}-premium-${i + 1}-${Date.now()}`,
+          description: `Sản phẩm ${group.category.name} cao cấp, chính hãng với thiết kế hiện đại.`,
+          mrp_price: group.basePrice + (i * 200000),
+          selling_price: (group.basePrice + (i * 200000)) * 0.85,
+          sku: `${group.prefix}-${i + 1}`,
+          approval_status: 'approved'
+        });
+
+        await ProductMedia.create({
+          product_id: product._id,
+          media_type: 'image',
+          media_url: group.images[i],
+          sort_order: 1
+        });
+
+        await ProductVariant.create({
+          product_id: product._id,
+          attributes: { color: 'Default', size: 'Standard' },
+          stock_quantity: 100,
+          additional_price: 0,
+          sku: `${group.prefix}-${i + 1}-VAR`
+        });
+      }
+    }
+
+    await ProductApproval.create({
+      product_id: p1._id,
+      approver_id: manager._id,
+      action: 'approved',
+      reason: 'Approved sample'
+    });
+
+    console.log('🎟️ Seeding Campaigns & Coupons...');
+    const camp = await Campaign.create({
+      name: 'Summer Fashion Week 2026',
+      slug: 'summer-2026',
+      start_at: new Date(),
+      end_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      type: 'discount',
+      value: 20
+    });
+
+    await CampaignTarget.create({
+      campaign_id: camp._id,
+      product_id: p1._id,
+      target_type: 'featured'
+    });
+
+    const coupon = await Coupon.create({
+      code: 'FASHION20',
+      type: 'percent',
+      value: 20,
+      campaign_id: camp._id,
+      status: 'active',
+      min_order_total: 500000
+    });
+
+    console.log('💳 Seeding Payment Orders & Orders...');
+    const paymentOrder = await PaymentOrder.create({
+      payment_code: 'PAY-2026-0001',
+      customer_id: customers[0]._id,
+      coupon_id: coupon._id,
+      coin_spent_total: 1000,
+      subtotal_amount: 1449000,
+      discount_amount: 50000,
+      shipping_amount: 30000,
+      final_amount: 1429000,
+      payment_method: 'vnpay',
+      payment_status: 'success',
+      transaction_id: 'VN-TRANS-001'
+    });
+
+    const order1 = await Order.create({
+      order_code: 'ORD-2026-0001',
+      payment_order_id: paymentOrder._id,
+      customer_id: customers[0]._id,
+      shop_id: fashionShop._id,
+      status: 'delivered',
+      subtotal_amount: 450000,
+      shipping_fee: 15000,
+      coupon_discount: 20000,
+      coin_discount: 500,
+      platform_fee_rate: 3.0,
+      platform_fee_amount: 13500,
+      total_final: 445500,
+      payment_status: 'success',
+      coin_earned: 450
+    });
+
+    const order2 = await Order.create({
+      order_code: 'ORD-2026-0002',
+      payment_order_id: paymentOrder._id,
+      customer_id: customers[0]._id,
+      shop_id: sneakerShop._id,
+      status: 'canceled',
+      subtotal_amount: 999000,
+      shipping_fee: 15000,
+      coupon_discount: 30000,
+      coin_discount: 500,
+      platform_fee_rate: 3.0,
+      platform_fee_amount: 29970,
+      total_final: 983500,
+      payment_status: 'failed',
+      coin_earned: 0
+    });
+
+    const orderItem1 = await OrderItem.create({
+      order_id: order1._id,
+      product_id: p1._id,
+      variant_id: v1._id,
+      quantity: 1,
+      price_at_buy: 450000
+    });
+
+    await OrderItem.create({
+      order_id: order2._id,
+      product_id: p2._id,
+      variant_id: v3._id,
+      quantity: 1,
+      price_at_buy: 999000
+    });
+
+    await Payment.create({
+      payment_order_id: paymentOrder._id,
+      payment_method: 'vnpay',
+      transaction_id: 'VN-TRANS-001',
+      amount: 1429000,
+      status: 'success',
+      payment_date: new Date()
+    });
+
+    await OrderStatusHistory.insertMany([
+      { order_id: order1._id, status: 'confirmed', note: 'Order confirmed', updated_by: sellers[0]._id },
+      { order_id: order1._id, status: 'shipped', note: 'Shipped by partner', updated_by: sellers[0]._id },
+      { order_id: order1._id, status: 'delivered', note: 'Delivered', updated_by: sellers[0]._id },
+      { order_id: order2._id, status: 'canceled', note: 'Canceled by user', updated_by: customers[0]._id }
+    ]);
+
+    await OrderCancellation.create({
+      order_id: order2._id,
+      user_id: customers[0]._id,
+      reason: 'User changed mind',
+      cancelled_at: new Date()
+    });
+
+    console.log('🛒 Seeding Carts & Wishlist...');
+    const cart = await Cart.create({ user_id: customers[1]._id });
+    await CartItem.create({ cart_id: cart._id, product_id: p3._id, variant_id: v2._id, quantity: 2, note: 'Gift wrap' });
+    await Wishlist.create({ user_id: customers[1]._id, product_id: p2._id });
+
+    console.log('🏦 Seeding Wallet & Finance Settings...');
+    await SellerWalletTransaction.create({
+      shop_id: fashionShop._id,
+      order_id: order1._id,
+      type: 'earning',
+      amount: 445500,
+      balance_before: 10000000,
+      balance_after: 10445500
+    });
+
+    await WithdrawRequest.create({
+      shop_id: fashionShop._id,
+      amount: 2000000,
+      status: 'pending',
+      note: 'First payout request'
+    });
+
+    await PlatformFeeSetting.create({
+      fee_percent: 3.0,
+      effective_from: new Date(),
+      created_by: admin._id
+    });
+
+    await CoinSetting.create({
+      earn_rate: 0.01,
+      spend_rate: 1,
+      max_usage_percent: 50,
+      effective_from: new Date(),
+      created_by: admin._id
+    });
+
+    console.log('🚚 Seeding Shipping & Returns...');
+    const partner = await ShippingPartner.create({ name: 'GHTK', code: 'GHTK', is_active: true });
+    const shipment = await Shipment.create({
+      order_id: order1._id,
+      shipping_partner_id: partner._id,
+      tracking_code: 'GHTK-2026-0001',
+      status: 'delivered',
+      label_url: imageUrl
+    });
+
+    await ShipmentEvent.create({
+      shipment_id: shipment._id,
+      status: 'delivered',
+      location: 'TP.HCM',
+      event_time: new Date(),
+      raw_payload: { status: 'delivered' }
+    });
+
+    const returnReq = await ReturnRequest.create({
+      order_item_id: orderItem1._id,
+      customer_id: customers[0]._id,
+      status: 'refunded',
+      reason: 'Wrong size'
+    });
+
+    await ReturnEvidenceMedia.create({
+      return_request_id: returnReq._id,
+      media_type: 'image',
+      media_url: imageUrl
+    });
+
+    const dispute = await Dispute.create({
+      return_request_id: returnReq._id,
+      status: 'resolved',
+      resolved_by: admin._id,
+      resolution_note: 'Refund approved'
+    });
+
+    const refund = await Refund.create({
+      order_id: order1._id,
+      return_request_id: returnReq._id,
+      refund_cash_amount: 445500,
+      refund_coin_amount: 0,
+      total_refund_amount: 445500,
+      status: 'success'
+    });
+
+    await RefundTransaction.create({
+      refund_id: refund._id,
+      payment_gateway: 'vnpay',
+      transaction_id: 'VN-REFUND-001',
+      response_data: { status: 'success' }
+    });
+
+    console.log('⭐ Seeding Reviews...');
+    const productReviews = await ProductReview.insertMany([
+      {
+        user_id: customers[0]._id,
+        product_id: p1._id,
+        order_item_id: orderItem1._id,
+        rating: 5,
+        comment: 'Great quality, the fabric is so soft and the colors are vibrant!'
+      },
+      {
+        user_id: customers[1]._id,
+        product_id: p1._id,
+        rating: 4,
+        comment: 'Very pretty dress, but slightly longer than expected. Still love it!'
+      },
+      {
+        user_id: customers[0]._id,
+        product_id: p2._id,
+        rating: 5,
+        comment: 'Best sneakers I have ever owned. Super comfortable for walking.'
+      },
+      {
+        user_id: customers[1]._id,
+        product_id: p2._id,
+        rating: 5,
+        comment: 'Fast delivery and perfect fit. The design is very modern.'
+      }
+    ]);
+
+    for (const review of productReviews) {
+      await ProductReviewMedia.create({
+        product_review_id: review._id,
+        media_type: 'image',
+        media_url: imageUrl
+      });
+    }
+
+    await ShopReview.create({
+      user_id: customers[0]._id,
+      order_id: order1._id,
+      shop_id: fashionShop._id,
+      rating: 5,
+      comment: 'Fast response'
+    });
+
+    await ShippingReview.create({
+      user_id: customers[0]._id,
+      order_id: order1._id,
+      shipping_partner_id: partner._id,
+      rating: 4,
+      comment: 'On time'
+    });
+
+    console.log('💬 Seeding Chat & Chatbot...');
+    const conversation = await Conversation.create({
+      customer_id: customers[0]._id,
+      shop_id: fashionShop._id,
+      order_id: order1._id
+    });
+
+    await Message.create({
+      conversation_id: conversation._id,
+      sender_id: customers[0]._id,
+      message_type: 'text',
+      content: 'Shop oi size S con hang khong?'
+    });
+
+    const chatbotSession = await ChatbotSession.create({
+      user_id: customers[1]._id,
+      session_token: 'CHATBOT-SESSION-001'
+    });
+
+    await ChatbotMessage.create({
+      session_id: chatbotSession._id,
+      sender: 'user',
+      content: 'San pham nao dang giam gia?'
+    });
+
+    await ChatbotMessage.create({
+      session_id: chatbotSession._id,
+      sender: 'bot',
+      content: 'Ban co the xem muc Khuyen mai tren trang chu.'
+    });
+
+    console.log('🖼️ Seeding CMS...');
+    const banner = await Banner.create({
+      title: 'Summer Sale',
+      image_url: imageUrl,
+      link: '/deals',
+      sort_order: 1,
+      is_active: true
+    });
+
+    const section = await HomepageSection.create({
+      title: 'Featured Categories',
+      type: 'category_grid',
+      sort_order: 1,
+      is_active: true
+    });
+
+    await FeaturedCategory.create({
+      section_id: section._id,
+      category_id: catWomen._id,
+      sort_order: 1
+    });
+
+    await Post.create({
+      title: 'Fashion Tips 2026',
+      slug: 'fashion-tips-2026',
+      content: 'Simple styling tips',
+      author_id: admin._id,
+      status: 'published'
+    });
+
+    await StaticPage.create({
+      title: 'FAQ',
+      slug: 'faq',
+      content: 'Common questions',
+      page_type: 'faq'
+    });
+
+    console.log('📣 Seeding Notifications & Coins...');
     await Notification.insertMany([
-      { user: users[2]._id, title: 'Đơn hàng đã giao', content: 'Đơn hàng ORD001 đã hoàn tất', type: 'order' },
-      { user: users[3]._id, title: 'Khuyến mãi mới', content: 'Nhập mã UTE10 để được giảm 10%', type: 'promotion' },
-      { user: users[2]._id, title: 'Hệ thống bảo trì', content: 'Hệ thống sẽ bảo trì vào 12h đêm nay', type: 'system' },
-      { user: users[4]._id, title: 'Đơn hàng mới', content: 'Bạn có đơn hàng ORD003 cần giao', type: 'order' },
+      { user_id: customers[0]._id, title: 'Order delivered', content: 'Your order has been delivered.', type: 'order' },
+      { user_id: customers[1]._id, title: 'New promotion', content: 'Use FASHION20 to save more.', type: 'promotion' }
     ]);
 
-    // Seed CoinTransactions
-    await CoinTransaction.insertMany([
-      { user: users[2]._id, amount: 10, type: 'earn', balance_before: 490, balance_after: 500, description: 'Tích xu từ đơn ORD001' },
-      { user: users[3]._id, amount: -50, type: 'spend', balance_before: 250, balance_after: 200, description: 'Dùng xu cho đơn ORD002' },
-      { user: users[2]._id, amount: 100, type: 'earn', balance_before: 0, balance_after: 100, description: 'Thưởng đăng ký' },
-    ]);
+    await CoinTransaction.create({
+      user_id: customers[0]._id,
+      order_id: order1._id,
+      amount: 450,
+      type: 'earn',
+      balance_before: 4550,
+      balance_after: 5000,
+      description: 'Earned coins from order'
+    });
 
-    console.log('🚀 SEEDING COMPLETED SUCCESSFULLY!');
+    await CouponRedemption.create({
+      coupon_id: coupon._id,
+      user_id: customers[0]._id,
+      order_id: order1._id
+    });
+
+    await OTP.create({
+      email: 'tung@gmail.com',
+      otp_code: '123456',
+      otp_type: 'login',
+      expired_at: new Date(Date.now() + 5 * 60 * 1000),
+      is_verified: true
+    });
+
+    await AuditLog.create({
+      actor_id: admin._id,
+      action: 'PRODUCT_APPROVED',
+      entity_type: 'Product',
+      entity_id: p1._id,
+      metadata: { note: 'Seed approval' }
+    });
+
+    console.log('🚀 SEED COMPLETED');
     process.exit();
-  } catch (error) {
-    console.error('❌ Error during seeding:', error);
+  } catch (err) {
+    console.error('❌ Seeding Error:', err);
     process.exit(1);
   }
 };
 
-seedData();
+seedFashionData();

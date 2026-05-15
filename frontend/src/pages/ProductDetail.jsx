@@ -50,11 +50,12 @@ const ProductDetail = () => {
   }, [product]);
 
   const formatPrice = (p) =>
-    new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(p);
+    new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(p || 0);
 
-  const totalStock = product?.variants?.reduce((s, v) => s + (v.stock_quantity || 0), 0) ?? 0;
-  const variantStock = selectedVariant ? selectedVariant.stock_quantity : totalStock;
-  const finalPrice = product ? product.base_price + (selectedVariant?.additional_price || 0) : 0;
+  const totalStock = product?.variants?.reduce((s, v) => s + (v.stockQuantity || 0), 0) ?? 0;
+  const variantStock = selectedVariant ? selectedVariant.stockQuantity : totalStock;
+  const finalPrice = product ? product.sellingPrice + (selectedVariant?.additionalPrice || 0) : 0;
+  const mrpPrice = product?.mrpPrice || 0;
 
   const renderStars = (rating) =>
     Array.from({ length: 5 }, (_, i) => (
@@ -91,15 +92,13 @@ const ProductDetail = () => {
     </Layout>
   );
 
-  const images = product.media?.filter(m => m.media_type === 'image') || [];
-  const fallback = 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&q=80';
+  const images = product.media?.filter(m => m.mediaType === 'image') || [];
+  const fallback = `https://placehold.co/600x600/f9fafb/374151?text=${encodeURIComponent(product.name || 'Product')}`;
 
-  // Group variants by variant_name
-  const variantGroups = product.variants?.reduce((acc, v) => {
-    if (!acc[v.variant_name]) acc[v.variant_name] = [];
-    acc[v.variant_name].push(v);
-    return acc;
-  }, {});
+  const formatAttributes = (attrs) => {
+    if (!attrs) return 'Tiêu chuẩn';
+    return Object.entries(attrs).map(([k, v]) => `${k}: ${v}`).join(' | ');
+  };
 
   return (
     <Layout>
@@ -108,10 +107,10 @@ const ProductDetail = () => {
         <nav aria-label="breadcrumb" className="mb-4">
           <ol className="breadcrumb small">
             <li className="breadcrumb-item"><Link to="/" className="text-decoration-none text-primary">Trang chủ</Link></li>
-            {product.category && (
+            {product.categoryId && (
               <li className="breadcrumb-item">
-                <Link to={`/collections?category=${product.category._id}`} className="text-decoration-none text-primary">
-                  {product.category.name}
+                <Link to={`/collections?category=${product.categoryId.id}`} className="text-decoration-none text-primary">
+                  {product.categoryId.name}
                 </Link>
               </li>
             )}
@@ -134,10 +133,10 @@ const ProductDetail = () => {
                 className="rounded-4 overflow-hidden mb-3 border"
                 style={{ background: '#f9fafb' }}
               >
-                {(images.length > 0 ? images : [{ media_url: fallback }]).map((img, i) => (
+                {(images.length > 0 ? images : [{ mediaUrl: fallback }]).map((img, i) => (
                   <SwiperSlide key={i}>
                     <div style={{ paddingTop: '100%', position: 'relative' }}>
-                      <img src={img.media_url} alt={`${product.name} ${i + 1}`}
+                      <img src={img.mediaUrl} alt={`${product.name} ${i + 1}`}
                         className="position-absolute top-0 start-0 w-100 h-100"
                         style={{ objectFit: 'cover' }} />
                     </div>
@@ -159,7 +158,7 @@ const ProductDetail = () => {
                     <SwiperSlide key={i}>
                       <div className="rounded-3 overflow-hidden border cursor-pointer"
                         style={{ paddingTop: '100%', position: 'relative', background: '#f9fafb' }}>
-                        <img src={img.media_url} alt={`thumb-${i}`}
+                        <img src={img.mediaUrl} alt={`thumb-${i}`}
                           className="position-absolute top-0 start-0 w-100 h-100"
                           style={{ objectFit: 'cover' }} />
                       </div>
@@ -173,12 +172,12 @@ const ProductDetail = () => {
           {/* Right: Info */}
           <div className="col-lg-6">
             {/* Category Tag */}
-            {product.category && (
-              <Link to={`/collections?category=${product.category._id}`}
+            {product.categoryId && (
+              <Link to={`/collections?category=${product.categoryId.id}`}
                 className="badge text-decoration-none mb-3 px-3 py-2 rounded-pill"
                 style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1', fontSize: '12px', fontWeight: 600 }}>
                 <i className="fa-solid fa-tag me-1" />
-                {product.category.name}
+                {product.categoryId.name}
               </Link>
             )}
 
@@ -187,16 +186,16 @@ const ProductDetail = () => {
             {/* Rating & Sold */}
             <div className="d-flex align-items-center gap-3 mb-3 flex-wrap">
               <div className="d-flex align-items-center gap-1">
-                {renderStars(product.average_rating)}
-                <span className="fw-bold small ms-1">{product.average_rating?.toFixed(1)}</span>
+                {renderStars(product.averageRating)}
+                <span className="fw-bold small ms-1">{product.averageRating?.toFixed(1)}</span>
               </div>
               <span className="text-muted small">|</span>
               <span className="text-muted small">
-                <i className="fa-regular fa-comment me-1" />{product.review_count || 0} đánh giá
+                <i className="fa-regular fa-comment me-1" />{product.reviewCount || 0} đánh giá
               </span>
               <span className="text-muted small">|</span>
               <span className="text-muted small">
-                <i className="fa-solid fa-fire me-1 text-danger" />{product.sold_count?.toLocaleString() || 0} đã bán
+                <i className="fa-solid fa-fire me-1 text-danger" />{product.soldCount?.toLocaleString() || 0} đã bán
               </span>
             </div>
 
@@ -205,42 +204,45 @@ const ProductDetail = () => {
               <span className="fw-bold" style={{ fontSize: '2rem', color: '#ef4444' }}>
                 {formatPrice(finalPrice)}
               </span>
-              {selectedVariant?.additional_price > 0 && (
-                <span className="badge bg-danger">+{formatPrice(selectedVariant.additional_price)}</span>
+              {mrpPrice > finalPrice && (
+                <span className="text-muted text-decoration-line-through" style={{ fontSize: '1.2rem' }}>
+                  {formatPrice(mrpPrice)}
+                </span>
+              )}
+              {selectedVariant?.additionalPrice > 0 && (
+                <span className="badge bg-danger">+{formatPrice(selectedVariant.additionalPrice)}</span>
               )}
             </div>
 
             {/* Variants */}
-            {variantGroups && Object.entries(variantGroups).map(([groupName, variants]) => (
-              <div key={groupName} className="mb-4">
+            {product.variants?.length > 0 && (
+              <div className="mb-4">
                 <p className="fw-semibold small mb-2 text-muted text-uppercase" style={{ letterSpacing: '0.5px' }}>
-                  {groupName}:{' '}
-                  <span className="text-dark fw-bold">{selectedVariant?.variant_value}</span>
+                  Phân loại: <span className="text-dark fw-bold">{selectedVariant ? formatAttributes(selectedVariant.attributes) : ''}</span>
                 </p>
                 <div className="d-flex flex-wrap gap-2">
-                  {variants.map((v) => (
+                  {product.variants.map((v) => (
                     <button
-                      key={v._id}
+                      key={v.id}
                       onClick={() => { setSelectedVariant(v); setQuantity(1); }}
-                      disabled={v.stock_quantity === 0}
-                      className="btn btn-sm rounded-3 fw-semibold"
+                      disabled={v.stockQuantity === 0}
+                      className="btn btn-sm rounded-3 fw-semibold px-3 py-2"
                       style={{
-                        minWidth: '52px',
-                        border: selectedVariant?._id === v._id
+                        border: selectedVariant?.id === v.id
                           ? '2px solid #6366f1' : '1px solid #e5e7eb',
-                        background: selectedVariant?._id === v._id ? '#f0f0ff' : 'white',
-                        color: v.stock_quantity === 0 ? '#9ca3af' : '#111827',
-                        opacity: v.stock_quantity === 0 ? 0.5 : 1,
-                        textDecoration: v.stock_quantity === 0 ? 'line-through' : 'none',
+                        background: selectedVariant?.id === v.id ? '#f0f0ff' : 'white',
+                        color: v.stockQuantity === 0 ? '#9ca3af' : '#111827',
+                        opacity: v.stockQuantity === 0 ? 0.5 : 1,
+                        textDecoration: v.stockQuantity === 0 ? 'line-through' : 'none',
                         transition: 'all 0.15s'
                       }}
                     >
-                      {v.variant_value}
+                      {formatAttributes(v.attributes)}
                     </button>
                   ))}
                 </div>
               </div>
-            ))}
+            )}
 
             {/* Stock Status */}
             <div className="d-flex align-items-center gap-2 mb-4">
@@ -324,29 +326,7 @@ const ProductDetail = () => {
         </div>
 
         {/* Description */}
-        <div className="bg-white rounded-4 border p-4 p-lg-5 mb-5">
-          <h2 className="fw-bold h4 mb-4 pb-3 border-bottom">Mô tả sản phẩm</h2>
-          <p className="text-muted" style={{ lineHeight: 1.8, whiteSpace: 'pre-line' }}>
-            {product.description || 'Chưa có mô tả cho sản phẩm này.'}
-          </p>
-          {/* Specs table */}
-          <div className="mt-4">
-            <h5 className="fw-bold mb-3">Thông số kỹ thuật</h5>
-            <table className="table table-bordered table-sm rounded-3 overflow-hidden">
-              <tbody>
-                <tr><td className="fw-semibold bg-light" style={{ width: '35%' }}>SKU</td><td>{product.sku || '—'}</td></tr>
-                <tr><td className="fw-semibold bg-light">Danh mục</td><td>{product.category?.name || '—'}</td></tr>
-                <tr><td className="fw-semibold bg-light">Đánh giá TB</td><td>{product.average_rating?.toFixed(1)} / 5.0</td></tr>
-                <tr><td className="fw-semibold bg-light">Đã bán</td><td>{product.sold_count?.toLocaleString() || 0} sản phẩm</td></tr>
-                {product.variants?.length > 0 && (
-                  <tr>
-                    <td className="fw-semibold bg-light">Phân loại</td>
-                    <td>{[...new Set(product.variants.map(v => v.variant_name))].join(', ')}</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+        <div className="bg-white rounded-4 border p-4 p-lg-5 mb-5" dangerouslySetInnerHTML={{ __html: product.description || 'Chưa có mô tả cho sản phẩm này.' }}>
         </div>
 
         {/* Related Products */}
@@ -354,14 +334,14 @@ const ProductDetail = () => {
           <section className="mb-5">
             <div className="d-flex align-items-center justify-content-between mb-4">
               <h2 className="fw-bold h4 mb-0">Sản phẩm tương tự</h2>
-              <Link to={`/collections?category=${product.category?._id}`}
+              <Link to={`/collections?category=${product.category?.id}`}
                 className="btn btn-outline-primary btn-sm rounded-pill px-4 fw-bold">
                 Xem thêm
               </Link>
             </div>
             <div className="row g-4">
               {relatedProducts.map(p => (
-                <div key={p._id} className="col-6 col-md-4 col-lg-3">
+                <div key={p.id} className="col-6 col-md-4 col-lg-3">
                   <ProductCard product={p} />
                 </div>
               ))}

@@ -22,17 +22,18 @@ const ProductCard = ({ product }) => {
   const {
     name,
     slug,
-    base_price,
-    average_rating,
+    sellingPrice,
+    mrpPrice,
+    averageRating,
     media = [],
-    category
+    categoryId
   } = product;
 
-  const imageUrl = media.find(m => m.media_type === 'image')?.media_url
-    || `https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=400&q=80`;
+  const imageUrl = media.find(m => m.mediaType === 'image')?.mediaUrl
+    || `https://placehold.co/600x600/f9fafb/374151?text=${encodeURIComponent(name || 'Product')}`;
 
   const formatPrice = (price) =>
-    new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+    new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price || 0);
 
   const renderStars = (rating) => {
     return Array.from({ length: 5 }, (_, i) => (
@@ -78,10 +79,10 @@ const ProductCard = ({ product }) => {
             onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
           />
           {/* Category Badge */}
-          {category?.name && (
+          {categoryId?.name && (
             <span className="position-absolute top-0 start-0 m-2 badge rounded-pill"
               style={{ background: 'rgba(255,255,255,0.9)', color: '#374151', fontSize: '10px', fontWeight: 600, backdropFilter: 'blur(4px)' }}>
-              {category.name}
+              {categoryId.name}
             </span>
           )}
           {/* Wishlist Button */}
@@ -117,17 +118,24 @@ const ProductCard = ({ product }) => {
 
           {/* Rating */}
           <div className="d-flex align-items-center gap-1 mb-2">
-            {renderStars(average_rating || 0)}
+            {renderStars(averageRating || 0)}
             <span className="text-muted ms-1" style={{ fontSize: '11px' }}>
-              ({average_rating?.toFixed(1) || '0.0'})
+              ({averageRating?.toFixed(1) || '0.0'})
             </span>
           </div>
 
           {/* Price & Cart */}
           <div className="d-flex align-items-center justify-content-between">
-            <span className="fw-bold" style={{ color: '#ef4444', fontSize: '15px' }}>
-              {formatPrice(base_price)}
-            </span>
+            <div className="d-flex flex-column">
+              <span className="fw-bold" style={{ color: '#ef4444', fontSize: '15px' }}>
+                {formatPrice(sellingPrice)}
+              </span>
+              {mrpPrice > sellingPrice && (
+                <span className="text-muted text-decoration-line-through" style={{ fontSize: '11px' }}>
+                  {formatPrice(mrpPrice)}
+                </span>
+              )}
+            </div>
             <button
               className="btn d-flex align-items-center justify-content-center rounded-circle border-0"
               style={{

@@ -10,12 +10,17 @@ const Cart = () => {
   const dispatch = useDispatch();
 
   const subtotal = items.reduce((acc, item) => {
-    const price = item.product.base_price + (item.variant?.additional_price || 0);
+    const price = item.product.sellingPrice + (item.variant?.additionalPrice || 0);
     return acc + price * item.quantity;
   }, 0);
 
   const formatPrice = (p) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(p);
+
+  const formatAttributes = (attrs) => {
+    if (!attrs) return 'Tiêu chuẩn';
+    return Object.entries(attrs).map(([k, v]) => `${k}: ${v}`).join(' | ');
+  };
 
   const handleRemove = (productId, variantId, name) => {
     dispatch(removeFromCart({ productId, variantId }));
@@ -69,14 +74,14 @@ const Cart = () => {
                   </thead>
                   <tbody>
                     {items.map((item, idx) => {
-                      const itemPrice = item.product.base_price + (item.variant?.additional_price || 0);
-                      const maxStock = item.variant?.stock_quantity || 99; // Fallback
+                      const itemPrice = item.product.sellingPrice + (item.variant?.additionalPrice || 0);
+                      const maxStock = item.variant?.stockQuantity || 99; // Fallback
                       return (
-                        <tr key={`${item.product._id}-${item.variant?._id || 'default'}`} className={idx !== items.length - 1 ? 'border-bottom' : ''}>
+                        <tr key={`${item.product.id}-${item.variant?.id || 'default'}`} className={idx !== items.length - 1 ? 'border-bottom' : ''}>
                           <td className="px-4 py-4">
                             <div className="d-flex align-items-center gap-3">
                               <img 
-                                src={item.product.media?.[0]?.media_url || 'https://via.placeholder.com/100'} 
+                                src={item.product.media?.[0]?.mediaUrl || 'https://via.placeholder.com/100'} 
                                 alt={item.product.name} 
                                 className="rounded-3 border"
                                 style={{ width: '80px', height: '80px', objectFit: 'cover' }}
@@ -87,11 +92,11 @@ const Cart = () => {
                                 </Link>
                                 {item.variant && (
                                   <p className="text-muted small mb-1 mt-1">
-                                    Phân loại: <span className="fw-semibold">{item.variant.variant_value}</span>
+                                    Phân loại: <span className="fw-semibold">{formatAttributes(item.variant.attributes)}</span>
                                   </p>
                                 )}
                                 <button 
-                                  onClick={() => handleRemove(item.product._id, item.variant?._id, item.product.name)}
+                                  onClick={() => handleRemove(item.product.id, item.variant?.id, item.product.name)}
                                   className="btn p-0 border-0 text-danger small opacity-75 hover-opacity-100"
                                   style={{ fontSize: '12px' }}
                                 >
@@ -106,14 +111,14 @@ const Cart = () => {
                               <div className="d-flex align-items-center border rounded-3 overflow-hidden" style={{ width: 'fit-content' }}>
                                 <button 
                                   className="btn btn-sm px-2 border-0 bg-light"
-                                  onClick={() => handleUpdateQty(item.product._id, item.variant?._id, item.quantity - 1, maxStock)}
+                                  onClick={() => handleUpdateQty(item.product.id, item.variant?.id, item.quantity - 1, maxStock)}
                                 >-</button>
                                 <span className="px-3 py-1 small fw-bold border-start border-end" style={{ minWidth: '40px', textAlign: 'center' }}>
                                   {item.quantity}
                                 </span>
                                 <button 
                                   className="btn btn-sm px-2 border-0 bg-light"
-                                  onClick={() => handleUpdateQty(item.product._id, item.variant?._id, item.quantity + 1, maxStock)}
+                                  onClick={() => handleUpdateQty(item.product.id, item.variant?.id, item.quantity + 1, maxStock)}
                                 >+</button>
                               </div>
                             </div>

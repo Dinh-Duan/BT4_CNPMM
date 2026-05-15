@@ -32,18 +32,12 @@ app.use('/api', limiter);
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/products', require('./routes/productRoutes'));
 
+const { errorResponse } = require('./utils/responseHelper');
+
 // Global Error Handler
 app.use((err, req, res, next) => {
   const statusCode = err.statusCode || 500;
-  res.status(statusCode).json({
-    success: false,
-    code: statusCode,
-    message: err.message || 'Internal Server Error',
-    data: null,
-    errors: err.errors || null,
-    requestId: req.id,
-    timestamp: Math.floor(Date.now() / 1000)
-  });
+  return errorResponse(res, err.message || 'Internal Server Error', statusCode, err.errors, req.id);
 });
 
 const PORT = process.env.PORT || 5000;
